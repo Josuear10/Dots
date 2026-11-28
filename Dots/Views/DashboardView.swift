@@ -1,0 +1,131 @@
+import SwiftUI
+import SwiftData
+
+/// Dashboard: filtra por hábito y muestra la racha por semana, mes o año.
+struct DashboardView: View {
+    @Query(sort: \Habit.order) private var habits: [Habit]
+
+    @State private var selectedID: PersistentIdentifier?
+    @State private var period: Period = .month
+    @State private var reference = Date.now
+    @State private var noteDay: Date?
+
+    private let calendar = Calendar.current
+
+    private var selected: Habit? {
+        habits.first { $0.persistentModelID == selectedID } ?? habits.first
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                habitFilter
+
+                Picker("Periodo", selection: $period) {
+                    ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+
+                if let habit = selected {
+                    periodHeader
+                    DotsGrid(habit: habit, period: period, reference: reference,
+                             onToggle: handleToggle,
+                             onLongPress: { day in withAnimation(.snappy) { noteDay = day } })
+                    if let noteDay {
+                        NoteEditor(habit: habit, day: noteDay) {
+                            withAnimation(.snappy) { self.noteDay = nil }
+                        }
+                        .id(noteDay)
+                        .transition(.opacity)
+                    }
+                    stats(for: habit)
+                }
+            }
+            .padding()
+        }
+        .background(Color.white)
+        .navigationTitle("Dashboard")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: period) { reference = .now }
+        .onChange(of: selectedID) { noteDay = nil }
+    }
+
+    // Chips para elegir el hábito
+    private var habitFilter: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(habits) { habit in
+                    let isSelected = habit.persistentModelID == selected?.persistentModelID
+                    Button {
+                        selectedID = habit.persistentModelID
+                    } label: {
+                        Text(habit.name)
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .foregroundStyle(isSelected ? .white : .black)
+                            .background(Capsule().fill(isSelected ? Color.black : Color.clear))
+                            .overlay(Capsule().stroke(Color.black, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // Título del periodo con flechas para navegar
+    private var periodHeader: some View {
+        HStack {
+            Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+            Spacer()
+            Text(period.title(for: reference))
+                .font(.headline)
+            Spacer()
+            Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                .disabled(isCurrentPeriod)
+        }
+    }
+
+    private func stats(for habit: Habit) -> some View {
+        let interval = calendar.dateInterval(of: period.component, for: reference)
+        let days = interval.map { calendar.days(in: $0) } ?? []
+        let done = habit.completedDays
+        let count = days.filter { done.contains($0) }.count
+
+        return HStack {
+            stat("\(habit.currentStreak)", "Racha actual")
+            Spacer()
+            stat("\(habit.bestStreak)", "Mejor racha")
+            Spacer()
+            stat("\(count)", "En este periodo")
+        }
+        .padding(.top, 8)
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value).font(.title2.weight(.semibold))
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func handleToggle(_ day: Date, filled: Bool) {
+        withAnimation(.snappy) {
+            if filled {
+                noteDay = day
+            } else if noteDay == day {
+                noteDay = nil
+            }
+        }
+    }
+
+    private var isCurrentPeriod: Bool {
+        calendar.isDate(reference, equalTo: .now, toGranularity: period.component)
+    }
+
+    private func shift(_ value: Int) {
+        if let newDate = calendar.date(byAdding: period.component, value: value, to: reference) {
+            reference = newDate
+        }
+    }
+}
