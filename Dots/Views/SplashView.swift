@@ -16,15 +16,16 @@ enum SplashTiming {
     }
 }
 
-/// Pantalla de carga: fondo blanco y el dot del logo "respirando".
+/// Pantalla de carga: fondo del tema y el dot del logo "respirando".
 struct SplashView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.palette) private var palette
     @State private var pulsing = false
 
     var body: some View {
         ZStack {
-            Color.white.ignoresSafeArea()
-            DotLogo(size: 112)
+            palette.background.ignoresSafeArea()
+            DotLogo(size: 112, color: palette.ink)
                 .scaleEffect(pulsing ? 0.9 : 1)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.75).repeatForever(autoreverses: true),
                            value: pulsing)
@@ -35,16 +36,16 @@ struct SplashView: View {
     }
 }
 
-/// El dot del icono de la app, dibujado en SwiftUI (mismo degradado y sombra).
+/// El dot del icono de la app, dibujado en SwiftUI (degradado suave y sombra).
 struct DotLogo: View {
     var size: CGFloat
+    var color: Color = Color(hex: 0x111111)
 
     var body: some View {
         Circle()
             .fill(
                 LinearGradient(
-                    colors: [Color(red: 0.17, green: 0.17, blue: 0.19),
-                             Color(red: 0.06, green: 0.06, blue: 0.07)],
+                    colors: [color.opacity(0.88), color],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -54,12 +55,16 @@ struct DotLogo: View {
     }
 }
 
-/// Raíz de la app: muestra `HomeView` debajo (para que cargue sus datos)
-/// y encima la pantalla de carga, que se desvanece al terminar.
+/// Raíz de la app: aplica la apariencia (claro/oscuro) y el tema de color de Ajustes,
+/// muestra `HomeView` debajo (para que cargue sus datos) y encima la pantalla de carga.
 struct RootView: View {
+    @AppStorage(SettingsKey.appearance) private var appearance = Appearance.default
+    @AppStorage(SettingsKey.theme) private var theme = Theme.default
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showingSplash = true
 
     var body: some View {
+        let palette = theme.palette(for: colorScheme)
         ZStack {
             HomeView()
             if showingSplash {
@@ -68,10 +73,25 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
+        .environment(\.palette, palette)
+        .tint(palette.ink)
+        .onAppear(perform: applyAppearance)
+        .onChange(of: appearance) { applyAppearance() }
         .task {
             try? await Task.sleep(for: SplashTiming.visible)
             withAnimation(.easeOut(duration: SplashTiming.fadeSeconds)) {
                 showingSplash = false
+            }
+        }
+    }
+
+    /// Se aplica a la ventana (y no con `preferredColorScheme`) para que
+    /// "Sistema" vuelva a seguir al iPhone sin reiniciar la app.
+    private func applyAppearance() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = appearance.interfaceStyle
             }
         }
     }

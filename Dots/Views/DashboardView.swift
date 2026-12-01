@@ -4,6 +4,10 @@ import SwiftData
 /// Dashboard: filtra por hábito y muestra la racha por semana, mes o año.
 struct DashboardView: View {
     @Query(sort: \Habit.order) private var habits: [Habit]
+    @Environment(\.palette) private var palette
+    @AppStorage(SettingsKey.allowPastDays) private var allowPastDays = false
+    /// Cambia al tocar un día bloqueado: muestra el aviso unos segundos.
+    @State private var lockedHintToken = 0
 
     @State private var selectedID: PersistentIdentifier?
     @State private var period: Period = .month
@@ -30,7 +34,12 @@ struct DashboardView: View {
                     periodHeader
                     DotsGrid(habit: habit, period: period, reference: reference,
                              onToggle: handleToggle,
-                             onLongPress: { day in withAnimation(.snappy) { noteDay = day } })
+                             onLongPress: { day in withAnimation(.snappy) { noteDay = day } },
+                             allowPastDays: allowPastDays,
+                             onLockedTap: { withAnimation(.snappy) { lockedHintToken += 1 } })
+                    if lockedHintToken > 0 {
+                        LockedDayHint()
+                    }
                     if let noteDay {
                         NoteEditor(habit: habit, day: noteDay) {
                             withAnimation(.snappy) { self.noteDay = nil }
@@ -43,9 +52,25 @@ struct DashboardView: View {
             }
             .padding()
         }
-        .background(Color.white)
+        .background(palette.background)
         .navigationTitle("Dashboard")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("Ajustes")
+            }
+        }
+        .task(id: lockedHintToken) {
+            guard lockedHintToken > 0 else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy) { lockedHintToken = 0 }
+        }
         .onChange(of: period) { reference = .now }
         .onChange(of: selectedID) { noteDay = nil }
     }
@@ -63,9 +88,9 @@ struct DashboardView: View {
                             .font(.subheadline)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .foregroundStyle(isSelected ? .white : .black)
-                            .background(Capsule().fill(isSelected ? Color.black : Color.clear))
-                            .overlay(Capsule().stroke(Color.black, lineWidth: 1))
+                            .foregroundStyle(isSelected ? palette.onInk : palette.ink)
+                            .background(Capsule().fill(isSelected ? palette.ink : Color.clear))
+                            .overlay(Capsule().stroke(palette.ink, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }

@@ -5,6 +5,7 @@ import SwiftData
 struct HomeView: View {
     @Query(sort: \Habit.order) private var habits: [Habit]
     @Environment(\.modelContext) private var context
+    @Environment(\.palette) private var palette
     @State private var showingAdd = false
     /// Hábito pendiente de confirmar para eliminar.
     @State private var deleteRequest = DeleteRequest()
@@ -18,7 +19,7 @@ struct HomeView: View {
                     habitList
                 }
             }
-            .background(Color.white)
+            .background(palette.background)
             .navigationTitle("Dots")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -72,7 +73,7 @@ struct HomeView: View {
                 }
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                .listRowBackground(Color.white)
+                .listRowBackground(palette.background)
                 // Deslizar ligeramente a la izquierda muestra la basura en rojo.
                 // Sin "full swipe": siempre hay que tocar el icono y confirmar.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -109,6 +110,10 @@ struct HomeView: View {
 /// Tarjeta de un hábito. Al tocarla se expande y muestra los dots del mes.
 struct HabitCard: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.palette) private var palette
+    @AppStorage(SettingsKey.allowPastDays) private var allowPastDays = false
+    /// Cambia al tocar un día bloqueado: muestra el aviso unos segundos.
+    @State private var lockedHintToken = 0
     let habit: Habit
     /// Pide eliminar el hábito (la confirmación la muestra `HomeView`).
     var onDelete: () -> Void = {}
@@ -131,6 +136,13 @@ struct HabitCard: View {
                             Text("· \(habit.scheduleDescription)")
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
+                        }
+                        if habit.reminderEnabled {
+                            Image(systemName: "bell.fill")
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 4)
+                            Text(habit.reminderTimeText)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .font(.caption)
@@ -166,9 +178,20 @@ struct HabitCard: View {
                     Text(Period.month.title(for: .now))
                         .font(.subheadline.weight(.semibold))
                     DotsGrid(habit: habit, period: .month,
-                             onToggle: handleToggle, onLongPress: openNote)
+                             onToggle: handleToggle, onLongPress: openNote,
+                             allowPastDays: allowPastDays,
+                             onLockedTap: { withAnimation(.snappy) { lockedHintToken += 1 } })
+                    if lockedHintToken > 0 {
+                        LockedDayHint()
+                    }
                 }
                 .transition(.opacity)
+                .task(id: lockedHintToken) {
+                    guard lockedHintToken > 0 else { return }
+                    try? await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.snappy) { lockedHintToken = 0 }
+                }
             }
 
             if let noteDay {
@@ -182,7 +205,7 @@ struct HabitCard: View {
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.black.opacity(0.12), lineWidth: 1)
+                .stroke(palette.cardStroke, lineWidth: 1)
         )
     }
 
@@ -205,12 +228,12 @@ struct HabitCard: View {
 
     /// Color de los dots completados, calculado una vez con la racha actual.
     private var fillColor: Color {
-        StreakColor.fillColor(for: habit.currentStreak)
+        palette.fillColor(for: habit.currentStreak)
     }
 
     /// La llama va en gris si hoy aún no está marcado (aunque la racha siga viva).
     private var flameColor: Color {
-        habit.isCompleted(on: .now) ? StreakColor.color(for: habit.currentStreak) : StreakColor.gray
+        habit.isCompleted(on: .now) ? palette.streakColor(for: habit.currentStreak) : StreakColor.gray
     }
 
     private var streakText: String {

@@ -1,24 +1,20 @@
 import SwiftUI
 
-/// Escala de colores según los días de racha actual de un hábito.
+/// Niveles de color según los días de racha. Los colores de cada nivel
+/// los define el tema (`Palette.streakHexes`).
 enum StreakColor {
     static let gray = Color(hex: 0xC7C7CC)
 
-    /// Color para una racha de `streak` días.
-    static func color(for streak: Int) -> Color {
+    /// Nivel 0…4 de la escala para una racha de `streak` días; `nil` si es 0.
+    static func level(for streak: Int) -> Int? {
         switch streak {
-        case ..<1:       gray                    // 0 días
-        case 1...6:      Color(hex: 0xFFC83D)    // amarillo
-        case 7...29:     Color(hex: 0xFF8A00)    // naranja
-        case 30...99:    Color(hex: 0xFF3B30)    // rojo
-        case 100...364:  Color(hex: 0xFF2D78)    // rosa
-        default:         Color(hex: 0xA445FF)    // morado (365+)
+        case ..<1:       nil
+        case 1...6:      0    // clásico: amarillo
+        case 7...29:     1    // naranja
+        case 30...99:    2    // rojo
+        case 100...364:  3    // rosa
+        default:         4    // morado (365+)
         }
-    }
-
-    /// Relleno de los dots completados. Con racha 0 se usan en negro.
-    static func fillColor(for streak: Int) -> Color {
-        streak > 0 ? color(for: streak) : .black
     }
 }
 

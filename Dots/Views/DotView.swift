@@ -3,13 +3,15 @@ import SwiftUI
 /// Un "dot": círculo sin relleno que se rellena al completar el hábito.
 /// El color del relleno (`fillColor`) depende de la racha actual del hábito.
 struct DotView: View {
+    @Environment(\.palette) private var palette
     var filled: Bool
     var size: CGFloat = 14
     var isFuture: Bool = false
     var isToday: Bool = false
     /// Día no programado para el hábito: el círculo se ve atenuado (se puede marcar igual).
     var isOffDay: Bool = false
-    var fillColor: Color = .black
+    /// Relleno al estar marcado. `nil` = color del tema.
+    var fillColor: Color? = nil
     /// Reserva espacio debajo del dot para el indicador de nota.
     var showsNoteIndicator: Bool = false
     var hasNote: Bool = false
@@ -30,16 +32,17 @@ struct DotView: View {
     private var noteSize: CGFloat { max(3, size * 0.2) }
 
     private var dot: some View {
-        Circle()
-            .fill(filled ? fillColor : Color.clear)
+        let fill = fillColor ?? palette.ink
+        return Circle()
+            .fill(filled ? fill : Color.clear)
             .overlay(
-                Circle().stroke((filled ? fillColor : Color.black).opacity(isFuture ? 0.15 : 1),
+                Circle().stroke((filled ? fill : palette.ink).opacity(isFuture ? 0.15 : 1),
                                 lineWidth: isToday ? 2 : 1)
             )
             .frame(width: size, height: size)
             .opacity(isOffDay && !filled ? 0.3 : 1)
             .animation(.snappy(duration: 0.2), value: filled)
-            .animation(.easeInOut(duration: 0.35), value: fillColor)
+            .animation(.easeInOut(duration: 0.35), value: fill)
     }
 }
 
@@ -50,26 +53,35 @@ struct DotButton: View {
     var isFuture: Bool = false
     var isToday: Bool = false
     var isOffDay: Bool = false
-    var fillColor: Color = .black
+    /// Día pasado que no se puede marcar/desmarcar (ver Ajustes › Marcar días pasados).
+    var isLocked: Bool = false
+    var fillColor: Color? = nil
     var showsNoteIndicator: Bool = false
     var hasNote: Bool = false
     /// Al mantener presionado un dot marcado. Si es `nil`, no hay gesto largo.
     var onLongPress: (() -> Void)? = nil
+    /// Al tocar un día bloqueado.
+    var onLockedTap: (() -> Void)? = nil
     var action: () -> Void
 
     /// Cambia cada vez que se reconoce el gesto largo, para disparar la vibración.
     @State private var longPressCount = 0
 
     private var canLongPress: Bool { filled && !isFuture && onLongPress != nil }
+    private var canToggle: Bool { !isFuture && !isLocked }
 
     var body: some View {
         DotView(filled: filled, size: size, isFuture: isFuture, isToday: isToday,
-                isOffDay: isOffDay, fillColor: fillColor, showsNoteIndicator: showsNoteIndicator, hasNote: hasNote)
+                isOffDay: isOffDay, fillColor: fillColor,
+                showsNoteIndicator: showsNoteIndicator, hasNote: hasNote)
             .padding(4)
             .contentShape(Rectangle())
             .onTapGesture {
-                guard !isFuture else { return }
-                action()
+                if canToggle {
+                    action()
+                } else if isLocked && !isFuture {
+                    onLockedTap?()
+                }
             }
             .onLongPressGesture(minimumDuration: 0.4) {
                 guard canLongPress else { return }
@@ -81,23 +93,34 @@ struct DotButton: View {
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(filled ? "Marcado" : "Sin marcar")
-            .accessibilityHint(isOffDay ? "Día no programado" : "")
-            .accessibilityAction { if !isFuture { action() } }
+            .accessibilityHint(isLocked ? "Día bloqueado" : (isOffDay ? "Día no programado" : ""))
+            .accessibilityAction { if canToggle { action() } }
             .accessibilityAction(named: "Ver o editar nota") {
                 if canLongPress { onLongPress?() }
             }
     }
 }
 
+/// Aviso que aparece al tocar un día bloqueado.
+struct LockedDayHint: View {
+    var body: some View {
+        Label(DayMarking.lockedHint, systemImage: "lock")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .transition(.opacity)
+    }
+}
+
 #Preview {
+    let palette = Theme.classic.palette(for: .light)
     HStack {
         DotView(filled: false)
         DotView(filled: true)
-        DotView(filled: true, fillColor: StreakColor.fillColor(for: 4))
-        DotView(filled: true, fillColor: StreakColor.fillColor(for: 10), showsNoteIndicator: true, hasNote: true)
-        DotView(filled: true, fillColor: StreakColor.fillColor(for: 50))
-        DotView(filled: true, fillColor: StreakColor.fillColor(for: 150))
-        DotView(filled: true, fillColor: StreakColor.fillColor(for: 400))
+        DotView(filled: true, fillColor: palette.fillColor(for: 4))
+        DotView(filled: true, fillColor: palette.fillColor(for: 10), showsNoteIndicator: true, hasNote: true)
+        DotView(filled: true, fillColor: palette.fillColor(for: 50))
+        DotView(filled: true, fillColor: palette.fillColor(for: 150))
+        DotView(filled: true, fillColor: palette.fillColor(for: 400))
         DotView(filled: false, isToday: true)
         DotView(filled: false, isFuture: true)
         DotView(filled: false, isOffDay: true)

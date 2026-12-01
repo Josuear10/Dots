@@ -4,6 +4,7 @@ import SwiftData
 /// Cuadrícula de dots de un hábito para una semana, un mes o un año.
 struct DotsGrid: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.palette) private var palette
     let habit: Habit
     let period: Period
     var reference: Date = .now
@@ -11,6 +12,10 @@ struct DotsGrid: View {
     var onToggle: ((Date, Bool) -> Void)? = nil
     /// Se llama al mantener presionado un día marcado (para ver/editar su nota).
     var onLongPress: ((Date) -> Void)? = nil
+    /// Permite marcar cualquier día pasado (si no, solo hoy y ayer).
+    var allowPastDays: Bool = false
+    /// Se llama al tocar un día pasado bloqueado.
+    var onLockedTap: (() -> Void)? = nil
 
     private let calendar = Calendar.current
 
@@ -20,7 +25,7 @@ struct DotsGrid: View {
         let days = calendar.days(in: interval)
         // El color se calcula una sola vez con la racha actual del hábito.
         let info = DayInfo(done: habit.completedDays,
-                           fillColor: StreakColor.fillColor(for: habit.currentStreak),
+                           fillColor: palette.fillColor(for: habit.currentStreak),
                            notes: habit.notedDays,
                            schedule: habit.scheduledWeekdays,
                            today: calendar.startOfDay(for: .now))
@@ -84,10 +89,13 @@ struct DotsGrid: View {
             isFuture: day > info.today,
             isToday: day == info.today,
             isOffDay: !info.schedule.contains(calendar.component(.weekday, from: day)),
+            isLocked: !DayMarking.canToggle(day, today: info.today, allowPastDays: allowPastDays,
+                                            calendar: calendar),
             fillColor: info.fillColor,
             showsNoteIndicator: true,
             hasNote: info.notes.contains(day),
-            onLongPress: onLongPress.map { callback in { callback(day) } }
+            onLongPress: onLongPress.map { callback in { callback(day) } },
+            onLockedTap: onLockedTap
         ) {
             let filled = habit.toggle(day, in: context)
             onToggle?(day, filled)

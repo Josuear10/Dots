@@ -11,6 +11,12 @@ final class Habit {
     /// (1 = domingo … 7 = sábado, como `Calendar`). 127 = todos los días.
     /// Los hábitos que ya existían toman el valor por defecto (todos los días).
     var scheduleMask: Int = 127
+    /// Recordatorio diario (en los días programados) a la hora indicada.
+    var reminderEnabled: Bool = false
+    var reminderHour: Int = 9
+    var reminderMinute: Int = 0
+    /// Identificador estable para las notificaciones de este hábito.
+    var reminderID: String = UUID().uuidString
 
     @Relationship(deleteRule: .cascade, inverse: \Completion.habit)
     var completions: [Completion] = []
@@ -127,6 +133,14 @@ extension Habit {
             .filter { scheduledWeekdays.contains($0) }
             .map { symbols[$0 - 1] }
             .joined(separator: ", ")
+    }
+
+    // MARK: Recordatorio
+
+    /// Hora del recordatorio con el formato local (ej. "9:00 a.m.").
+    var reminderTimeText: String {
+        let date = calendar.date(from: DateComponents(hour: reminderHour, minute: reminderMinute)) ?? .now
+        return date.formatted(date: .omitted, time: .shortened)
     }
 
     // MARK: Rachas

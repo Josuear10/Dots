@@ -3,6 +3,7 @@ import SwiftUI
 /// Pequeño campo para escribir (opcionalmente) una nota tipo diario sobre un día marcado.
 /// La nota se guarda al pulsar "Listo" o al cerrarse el editor.
 struct NoteEditor: View {
+    @Environment(\.palette) private var palette
     let habit: Habit
     let day: Date
     var onDone: () -> Void
@@ -29,7 +30,7 @@ struct NoteEditor: View {
             .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.black.opacity(0.04))
+                    .fill(palette.surface)
             )
         }
         .onAppear {

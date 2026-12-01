@@ -12,7 +12,10 @@ enum HabitDeletion {
     ///   - habit: Hábito a eliminar.
     ///   - habits: Lista actual de hábitos (puede incluir al que se elimina).
     ///   - context: Contexto de SwiftData.
-    static func delete(_ habit: Habit, from habits: [Habit], in context: ModelContext) {
+    ///   - reminders: Se cancelan los recordatorios del hábito.
+    static func delete(_ habit: Habit, from habits: [Habit], in context: ModelContext,
+                       reminders: ReminderScheduler = .shared) {
+        reminders.cancel(reminderID: habit.reminderID)
         let targetID = habit.persistentModelID
         let remaining = habits
             .filter { $0.persistentModelID != targetID }
@@ -45,9 +48,10 @@ struct DeleteRequest {
     }
 
     /// El usuario confirmó: se elimina el hábito pendiente (si lo hay).
-    mutating func confirm(habits: [Habit], in context: ModelContext) {
+    mutating func confirm(habits: [Habit], in context: ModelContext,
+                          reminders: ReminderScheduler = .shared) {
         guard let habit = pending else { return }
         pending = nil
-        HabitDeletion.delete(habit, from: habits, in: context)
+        HabitDeletion.delete(habit, from: habits, in: context, reminders: reminders)
     }
 }
