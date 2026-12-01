@@ -4,20 +4,18 @@ import SwiftData
 /// Pantalla de inicio: lista de hábitos y botón "+" arriba a la derecha.
 struct HomeView: View {
     @Query(sort: \Habit.order) private var habits: [Habit]
+    @Environment(\.modelContext) private var context
     @State private var showingAdd = false
+    /// Hábito pendiente de confirmar para eliminar.
+    @State private var deleteRequest = DeleteRequest()
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            Group {
                 if habits.isEmpty {
-                    emptyState
+                    ScrollView { emptyState }
                 } else {
-                    LazyVStack(spacing: 12) {
-                        ForEach(habits) { habit in
-                            HabitCard(habit: habit)
-                        }
-                    }
-                    .padding()
+                    habitList
                 }
             }
             .background(Color.white)
@@ -42,7 +40,54 @@ struct HomeView: View {
             .sheet(isPresented: $showingAdd) {
                 AddHabitView(nextOrder: habits.count)
             }
+            .alert(
+                "¿Eliminar este hábito?",
+                isPresented: Binding(
+                    get: { deleteRequest.isPresented },
+                    set: { if !$0 { deleteRequest.cancel() } }
+                ),
+                presenting: deleteRequest.pending
+            ) { _ in
+                Button("Eliminar", role: .destructive) {
+                    withAnimation(.snappy) {
+                        deleteRequest.confirm(habits: habits, in: context)
+                    }
+                }
+                Button("Cancelar", role: .cancel) {
+                    deleteRequest.cancel()
+                }
+            } message: { habit in
+                Text("Se eliminarán todos los días marcados y notas de \"\(habit.name)\". Esta acción no se puede deshacer.")
+            }
         }
+    }
+
+    /// Lista de hábitos. Se usa `List` (con estilo de tarjetas) porque
+    /// `swipeActions` solo funciona dentro de un `List`.
+    private var habitList: some View {
+        List {
+            ForEach(habits) { habit in
+                HabitCard(habit: habit) {
+                    deleteRequest.request(habit)
+                }
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowBackground(Color.white)
+                // Deslizar ligeramente a la izquierda muestra la basura en rojo.
+                // Sin "full swipe": siempre hay que tocar el icono y confirmar.
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button {
+                        deleteRequest.request(habit)
+                    } label: {
+                        Label("Eliminar", systemImage: "trash")
+                            .labelStyle(.iconOnly)
+                    }
+                    .tint(.red)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 
     private var emptyState: some View {
@@ -65,11 +110,11 @@ struct HomeView: View {
 struct HabitCard: View {
     @Environment(\.modelContext) private var context
     let habit: Habit
+    /// Pide eliminar el hábito (la confirmación la muestra `HomeView`).
+    var onDelete: () -> Void = {}
     @State private var expanded = false
     /// Día cuya nota se está editando (se abre al marcar un dot).
     @State private var noteDay: Date?
-    /// Controla el diálogo de confirmación para eliminar.
-    @State private var showingDeleteConfirmation = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -82,6 +127,11 @@ struct HabitCard: View {
                             .foregroundStyle(flameColor)
                         Text(streakText)
                             .foregroundStyle(.secondary)
+                        if !habit.isEveryDay {
+                            Text("· \(habit.scheduleDescription)")
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                     }
                     .font(.caption)
                     .animation(.easeInOut(duration: 0.35), value: flameColor)
@@ -90,7 +140,7 @@ struct HabitCard: View {
                 // con el gesto de mantener presionado los dots.
                 .contextMenu {
                     Button(role: .destructive) {
-                        context.delete(habit)
+                        onDelete()
                     } label: {
                         Label("Eliminar hábito", systemImage: "trash")
                     }
@@ -99,6 +149,7 @@ struct HabitCard: View {
                 // Dot grande para marcar el día de hoy
                 DotButton(filled: habit.isCompleted(on: .now),
                           size: 28,
+                          isOffDay: !habit.isScheduled(on: .now),
                           fillColor: fillColor,
                           onLongPress: { openNote(.now) }) {
                     let filled = habit.toggle(.now, in: context)
@@ -133,25 +184,6 @@ struct HabitCard: View {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(Color.black.opacity(0.12), lineWidth: 1)
         )
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                showingDeleteConfirmation = true
-            } label: {
-                Label("Eliminar", systemImage: "trash")
-            }
-        }
-        .confirmationDialog(
-            "¿Eliminar este hábito?",
-            isPresented: $showingDeleteConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Eliminar", role: .destructive) {
-                deleteHabit()
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Esta acción no se puede deshacer. Se eliminarán todos los datos y el progreso de '\(habit.name)'.")
-        }
     }
 
     /// Abre la nota de un día ya marcado (al mantener presionado su dot).
@@ -184,11 +216,6 @@ struct HabitCard: View {
     private var streakText: String {
         let n = habit.currentStreak
         return n == 1 ? "1 día de racha" : "\(n) días de racha"
-    }
-    
-    /// Elimina el hábito del contexto.
-    private func deleteHabit() {
-        context.delete(habit)
     }
 }
 

@@ -22,6 +22,7 @@ struct DotsGrid: View {
         let info = DayInfo(done: habit.completedDays,
                            fillColor: StreakColor.fillColor(for: habit.currentStreak),
                            notes: habit.notedDays,
+                           schedule: habit.scheduledWeekdays,
                            today: calendar.startOfDay(for: .now))
 
         switch period {
@@ -37,6 +38,7 @@ struct DotsGrid: View {
         let done: Set<Date>
         let fillColor: Color
         let notes: Set<Date>
+        let schedule: Set<Int>
         let today: Date
     }
 
@@ -81,6 +83,7 @@ struct DotsGrid: View {
             size: size,
             isFuture: day > info.today,
             isToday: day == info.today,
+            isOffDay: !info.schedule.contains(calendar.component(.weekday, from: day)),
             fillColor: info.fillColor,
             showsNoteIndicator: true,
             hasNote: info.notes.contains(day),

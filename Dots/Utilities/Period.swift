@@ -44,6 +44,11 @@ extension Calendar {
         return result
     }
 
+    /// Días de la semana (1 = domingo … 7 = sábado) empezando por el primer día configurado.
+    var orderedWeekdays: [Int] {
+        (0..<7).map { (firstWeekday - 1 + $0) % 7 + 1 }
+    }
+
     /// Iniciales de los días de la semana, empezando por el primer día configurado (ej. L M M J V S D).
     var orderedWeekdaySymbols: [String] {
         let symbols = veryShortStandaloneWeekdaySymbols

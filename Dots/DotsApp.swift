@@ -5,7 +5,7 @@ import SwiftData
 struct DotsApp: App {
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .preferredColorScheme(.light)   // App siempre en blanco
                 .tint(.black)                   // Detalles en negro
         }

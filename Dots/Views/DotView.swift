@@ -7,6 +7,8 @@ struct DotView: View {
     var size: CGFloat = 14
     var isFuture: Bool = false
     var isToday: Bool = false
+    /// Día no programado para el hábito: el círculo se ve atenuado (se puede marcar igual).
+    var isOffDay: Bool = false
     var fillColor: Color = .black
     /// Reserva espacio debajo del dot para el indicador de nota.
     var showsNoteIndicator: Bool = false
@@ -35,6 +37,7 @@ struct DotView: View {
                                 lineWidth: isToday ? 2 : 1)
             )
             .frame(width: size, height: size)
+            .opacity(isOffDay && !filled ? 0.3 : 1)
             .animation(.snappy(duration: 0.2), value: filled)
             .animation(.easeInOut(duration: 0.35), value: fillColor)
     }
@@ -46,6 +49,7 @@ struct DotButton: View {
     var size: CGFloat = 14
     var isFuture: Bool = false
     var isToday: Bool = false
+    var isOffDay: Bool = false
     var fillColor: Color = .black
     var showsNoteIndicator: Bool = false
     var hasNote: Bool = false
@@ -60,7 +64,7 @@ struct DotButton: View {
 
     var body: some View {
         DotView(filled: filled, size: size, isFuture: isFuture, isToday: isToday,
-                fillColor: fillColor, showsNoteIndicator: showsNoteIndicator, hasNote: hasNote)
+                isOffDay: isOffDay, fillColor: fillColor, showsNoteIndicator: showsNoteIndicator, hasNote: hasNote)
             .padding(4)
             .contentShape(Rectangle())
             .onTapGesture {
@@ -77,6 +81,7 @@ struct DotButton: View {
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(filled ? "Marcado" : "Sin marcar")
+            .accessibilityHint(isOffDay ? "Día no programado" : "")
             .accessibilityAction { if !isFuture { action() } }
             .accessibilityAction(named: "Ver o editar nota") {
                 if canLongPress { onLongPress?() }
@@ -95,6 +100,7 @@ struct DotButton: View {
         DotView(filled: true, fillColor: StreakColor.fillColor(for: 400))
         DotView(filled: false, isToday: true)
         DotView(filled: false, isFuture: true)
+        DotView(filled: false, isOffDay: true)
     }
     .padding()
 }
