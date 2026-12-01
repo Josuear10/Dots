@@ -1,0 +1,11 @@
+# macOS
+.DS_Store
+
+# Xcode: ajustes personales de cada usuario
+xcuserdata/
+*.xcuserstate
+
+# Xcode: archivos generados al compilar
+build/
+DerivedData/
+*.xcresult
