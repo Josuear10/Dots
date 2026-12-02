@@ -74,6 +74,8 @@ struct RootView: View {
             }
         }
         .environment(\.palette, palette)
+        // Los textos están en español: fechas y selectores también.
+        .environment(\.locale, .app)
         .tint(palette.ink)
         .onAppear(perform: applyAppearance)
         .onChange(of: appearance) { applyAppearance() }

@@ -93,7 +93,6 @@ struct Palette: Equatable {
     var background: Color { Color(hex: backgroundHex) }
     /// Texto o iconos encima de un fondo `ink` (chips seleccionados).
     var onInk: Color { background }
-    var cardStroke: Color { ink.opacity(0.14) }
     /// Relleno suave para campos y filas.
     var surface: Color { ink.opacity(0.06) }
 
@@ -105,7 +104,39 @@ struct Palette: Equatable {
 
     /// Relleno de los dots completados. Con racha 0 se usa el color del tema.
     func fillColor(for streak: Int) -> Color {
-        streak > 0 ? streakColor(for: streak) : ink
+        Color(hex: fillHex(for: streak))
+    }
+
+    /// Hex del relleno de los dots completados (ver `fillColor(for:)`).
+    func fillHex(for streak: Int) -> UInt32 {
+        guard let level = StreakColor.level(for: streak) else { return inkHex }
+        return streakHexes[level]
+    }
+
+    /// Color del check encima del dot relleno: oscuro o claro, el que más contraste.
+    func checkmarkColor(for streak: Int) -> Color {
+        Color(hex: Palette.contrastingHex(on: fillHex(for: streak)))
+    }
+
+    /// Negro suave o blanco, el que tenga más contraste (WCAG) sobre `hex`.
+    static func contrastingHex(on hex: UInt32) -> UInt32 {
+        let dark: UInt32 = 0x111111
+        let light: UInt32 = 0xFFFFFF
+        return contrastRatio(hex, dark) >= contrastRatio(hex, light) ? dark : light
+    }
+
+    /// Relación de contraste WCAG 2 entre dos colores (de 1 a 21).
+    static func contrastRatio(_ a: UInt32, _ b: UInt32) -> Double {
+        let la = relativeLuminance(a), lb = relativeLuminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    static func relativeLuminance(_ hex: UInt32) -> Double {
+        func channel(_ value: UInt32) -> Double {
+            let c = Double(value & 0xFF) / 255
+            return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(hex >> 16) + 0.7152 * channel(hex >> 8) + 0.0722 * channel(hex)
     }
 
     static let classicLight = Theme.classic.palette(for: .light)

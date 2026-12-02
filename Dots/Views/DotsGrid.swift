@@ -50,10 +50,11 @@ struct DotsGrid: View {
     // Semana y mes: cuadrícula de 7 columnas con iniciales de los días.
     private func calendarGrid(days: [Date], info: DayInfo) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-        let leading = days.first.map {
-            (calendar.component(.weekday, from: $0) - calendar.firstWeekday + 7) % 7
-        } ?? 0
-        let cells: [Date?] = Array(repeating: nil, count: leading) + days.map { Optional($0) }
+        let leading = days.first.map(calendar.leadingBlanks(before:)) ?? 0
+        // Cada celda se identifica por su fecha (no por su posición): así, al
+        // pasar de semana a mes, los días de la semana se deslizan a su lugar
+        // en el mes y el resto aparece suavemente, en vez de cambiar de golpe.
+        let cells: [GridCell] = (0..<leading).map { .blank($0) } + days.map { .day($0) }
         let dotSize: CGFloat = period == .week ? 28 : 20
 
         return LazyVGrid(columns: columns, spacing: 8) {
@@ -62,12 +63,29 @@ struct DotsGrid: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-            ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
-                if let day {
-                    dot(for: day, info: info, size: dotSize)
-                } else {
-                    Color.clear.frame(height: dotSize)
+            ForEach(cells) { cell in
+                Group {
+                    switch cell {
+                    case .day(let day):
+                        dot(for: day, info: info, size: dotSize)
+                    case .blank:
+                        Color.clear.frame(height: dotSize)
+                    }
                 }
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+            }
+        }
+    }
+
+    /// Celda de la cuadrícula: un día o un hueco antes del primer día.
+    private enum GridCell: Identifiable {
+        case blank(Int)
+        case day(Date)
+
+        var id: String {
+            switch self {
+            case .blank(let index): "blank-\(index)"
+            case .day(let date): "day-\(date.timeIntervalSinceReferenceDate)"
             }
         }
     }

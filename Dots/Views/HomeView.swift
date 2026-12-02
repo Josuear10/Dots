@@ -21,12 +21,13 @@ struct HomeView: View {
             }
             .background(palette.background)
             .navigationTitle("Dots")
+            .navigationSubtitle(Date.now.headerTitle())
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
                         DashboardView()
                     } label: {
-                        Image(systemName: "square.grid.3x3")
+                        Label("Historial y ajustes", systemImage: "calendar")
                     }
                     .disabled(habits.isEmpty)
                 }
@@ -34,8 +35,10 @@ struct HomeView: View {
                     Button {
                         showingAdd = true
                     } label: {
-                        Image(systemName: "plus")
+                        Label("Nuevo hábito", systemImage: "plus")
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(palette.ink)
                 }
             }
             .sheet(isPresented: $showingAdd) {
@@ -67,6 +70,11 @@ struct HomeView: View {
     /// `swipeActions` solo funciona dentro de un `List`.
     private var habitList: some View {
         List {
+            TodayProgressCard(summary: DailySummary(habits.map(HabitSnapshot.init), on: .now))
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowBackground(palette.background)
+
             ForEach(habits) { habit in
                 HabitCard(habit: habit) {
                     deleteRequest.request(habit)
@@ -126,17 +134,13 @@ struct HabitCard: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(habit.name)
-                        .font(.headline)
+                        .font(.title3.weight(.semibold))
                     HStack(spacing: 4) {
                         Image(systemName: "flame.fill")
                             .foregroundStyle(flameColor)
-                        Text(streakText)
+                        Text(StreakText.text(for: habit.currentStreak))
                             .foregroundStyle(.secondary)
-                        if !habit.isEveryDay {
-                            Text("· \(habit.scheduleDescription)")
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                        // Los días programados se ven en la tira de la semana.
                         if habit.reminderEnabled {
                             Image(systemName: "bell.fill")
                                 .foregroundStyle(.secondary)
@@ -145,7 +149,8 @@ struct HabitCard: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .font(.caption)
+                    .font(.subheadline)
+                    .lineLimit(1)
                     .animation(.easeInOut(duration: 0.35), value: flameColor)
                 }
                 // El menú para eliminar vive solo en el nombre, para no chocar
@@ -160,9 +165,12 @@ struct HabitCard: View {
                 Spacer()
                 // Dot grande para marcar el día de hoy
                 DotButton(filled: habit.isCompleted(on: .now),
-                          size: 28,
+                          size: 44,
+                          isToday: true,
                           isOffDay: !habit.isScheduled(on: .now),
                           fillColor: fillColor,
+                          checkmarkColor: palette.checkmarkColor(for: habit.currentStreak),
+                          accessibilityName: habit.name,
                           onLongPress: { openNote(.now) }) {
                     let filled = habit.toggle(.now, in: context)
                     handleToggle(.now, filled: filled)
@@ -170,28 +178,29 @@ struct HabitCard: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
-                withAnimation(.snappy) { expanded.toggle() }
+                withAnimation(.spring(duration: 0.45, bounce: 0.15)) { expanded.toggle() }
             }
 
-            if expanded {
-                VStack(alignment: .leading, spacing: 12) {
+            // Siempre se ve la semana actual; al tocar la tarjeta se amplía al mes.
+            VStack(alignment: .leading, spacing: 12) {
+                if expanded {
                     Text(Period.month.title(for: .now))
                         .font(.subheadline.weight(.semibold))
-                    DotsGrid(habit: habit, period: .month,
-                             onToggle: handleToggle, onLongPress: openNote,
-                             allowPastDays: allowPastDays,
-                             onLockedTap: { withAnimation(.snappy) { lockedHintToken += 1 } })
-                    if lockedHintToken > 0 {
-                        LockedDayHint()
-                    }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                .transition(.opacity)
-                .task(id: lockedHintToken) {
-                    guard lockedHintToken > 0 else { return }
-                    try? await Task.sleep(for: .seconds(3))
-                    guard !Task.isCancelled else { return }
-                    withAnimation(.snappy) { lockedHintToken = 0 }
+                DotsGrid(habit: habit, period: expanded ? .month : .week,
+                         onToggle: handleToggle, onLongPress: openNote,
+                         allowPastDays: allowPastDays,
+                         onLockedTap: { withAnimation(.snappy) { lockedHintToken += 1 } })
+                if lockedHintToken > 0 {
+                    LockedDayHint()
                 }
+            }
+            .task(id: lockedHintToken) {
+                guard lockedHintToken > 0 else { return }
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                withAnimation(.snappy) { lockedHintToken = 0 }
             }
 
             if let noteDay {
@@ -202,11 +211,8 @@ struct HabitCard: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(palette.cardStroke, lineWidth: 1)
-        )
+        .padding(18)
+        .background(palette.surface, in: .rect(cornerRadius: 22))
     }
 
     /// Abre la nota de un día ya marcado (al mantener presionado su dot).
@@ -234,11 +240,6 @@ struct HabitCard: View {
     /// La llama va en gris si hoy aún no está marcado (aunque la racha siga viva).
     private var flameColor: Color {
         habit.isCompleted(on: .now) ? palette.streakColor(for: habit.currentStreak) : StreakColor.gray
-    }
-
-    private var streakText: String {
-        let n = habit.currentStreak
-        return n == 1 ? "1 día de racha" : "\(n) días de racha"
     }
 }
 

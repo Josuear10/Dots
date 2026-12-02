@@ -67,7 +67,7 @@ struct HabitScheduleTests {
 
     @Test func descripcionSoloIncluyeLosDiasElegidos() {
         let habit = Habit(name: "Gym", weekdays: [Weekday.mon, Weekday.fri])
-        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let symbols = calendar.localized().shortStandaloneWeekdaySymbols
         let parts = habit.scheduleDescription.components(separatedBy: ", ")
         #expect(Set(parts) == [symbols[Weekday.mon - 1], symbols[Weekday.fri - 1]])
     }

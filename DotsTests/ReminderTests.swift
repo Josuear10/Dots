@@ -64,10 +64,10 @@ struct ReminderTests {
         #expect(Habit(name: "Otro").reminderID != habit.reminderID)
     }
 
-    @Test func textoDeLaHoraUsaElFormatoLocal() {
+    @Test func textoDeLaHoraUsaElFormatoLocalEnEspanol() {
         let habit = makeHabit(reminder: (7, 30))
         let expected = Calendar.current.date(from: DateComponents(hour: 7, minute: 30))!
-            .formatted(date: .omitted, time: .shortened)
+            .formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .app))
         #expect(habit.reminderTimeText == expected)
     }
 

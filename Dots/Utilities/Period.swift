@@ -22,10 +22,10 @@ enum Period: String, CaseIterable, Identifiable {
         case .week:
             guard let interval = calendar.dateInterval(of: .weekOfYear, for: date),
                   let end = calendar.date(byAdding: .day, value: -1, to: interval.end) else { return "" }
-            let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+            let style = Date.FormatStyle.dateTime.day().month(.abbreviated).locale(.app)
             return "\(interval.start.formatted(style)) – \(end.formatted(style))"
         case .month:
-            return date.formatted(.dateTime.month(.wide).year()).capitalized
+            return date.formatted(.dateTime.month(.wide).year().locale(.app)).capitalizedFirst()
         case .year:
             return date.formatted(.dateTime.year())
         }
@@ -49,9 +49,10 @@ extension Calendar {
         (0..<7).map { (firstWeekday - 1 + $0) % 7 + 1 }
     }
 
-    /// Iniciales de los días de la semana, empezando por el primer día configurado (ej. L M M J V S D).
+    /// Iniciales de los días de la semana en español, empezando por el primer día
+    /// configurado (ej. L M X J V S D).
     var orderedWeekdaySymbols: [String] {
-        let symbols = veryShortStandaloneWeekdaySymbols
+        let symbols = localized().veryShortStandaloneWeekdaySymbols
         let start = firstWeekday - 1
         return Array(symbols[start...] + symbols[..<start])
     }

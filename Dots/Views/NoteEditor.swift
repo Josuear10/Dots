@@ -13,7 +13,7 @@ struct NoteEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Nota · \(day.formatted(.dateTime.day().month(.wide)))")
+            Text("Nota · \(day.formatted(.dateTime.day().month(.wide).locale(.app)))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

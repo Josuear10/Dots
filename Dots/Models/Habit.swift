@@ -128,7 +128,7 @@ extension Habit {
     /// Texto corto con los días programados, en el orden de la semana local (ej. "lun, mié, vie").
     var scheduleDescription: String {
         guard !isEveryDay else { return "Todos los días" }
-        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let symbols = calendar.localized().shortStandaloneWeekdaySymbols
         return calendar.orderedWeekdays
             .filter { scheduledWeekdays.contains($0) }
             .map { symbols[$0 - 1] }
@@ -137,10 +137,10 @@ extension Habit {
 
     // MARK: Recordatorio
 
-    /// Hora del recordatorio con el formato local (ej. "9:00 a.m.").
+    /// Hora del recordatorio en español con el formato de 12/24 h del usuario (ej. "9:00 a.m.").
     var reminderTimeText: String {
         let date = calendar.date(from: DateComponents(hour: reminderHour, minute: reminderMinute)) ?? .now
-        return date.formatted(date: .omitted, time: .shortened)
+        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .app))
     }
 
     // MARK: Rachas

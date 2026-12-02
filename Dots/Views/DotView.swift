@@ -15,6 +15,8 @@ struct DotView: View {
     /// Reserva espacio debajo del dot para el indicador de nota.
     var showsNoteIndicator: Bool = false
     var hasNote: Bool = false
+    /// Si no es `nil`, el dot relleno muestra un check de este color.
+    var checkmarkColor: Color? = nil
 
     var body: some View {
         if showsNoteIndicator {
@@ -39,6 +41,15 @@ struct DotView: View {
                 Circle().stroke((filled ? fill : palette.ink).opacity(isFuture ? 0.15 : 1),
                                 lineWidth: isToday ? 2 : 1)
             )
+            .overlay {
+                if filled, let checkmarkColor {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: size * 0.42, weight: .bold))
+                        .foregroundStyle(checkmarkColor)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .accessibilityHidden(true)
+                }
+            }
             .frame(width: size, height: size)
             .opacity(isOffDay && !filled ? 0.3 : 1)
             .animation(.snappy(duration: 0.2), value: filled)
@@ -58,6 +69,9 @@ struct DotButton: View {
     var fillColor: Color? = nil
     var showsNoteIndicator: Bool = false
     var hasNote: Bool = false
+    var checkmarkColor: Color? = nil
+    /// Nombre para VoiceOver (ej. el del hábito). Si es `nil` se usa un texto genérico.
+    var accessibilityName: String? = nil
     /// Al mantener presionado un dot marcado. Si es `nil`, no hay gesto largo.
     var onLongPress: (() -> Void)? = nil
     /// Al tocar un día bloqueado.
@@ -73,7 +87,8 @@ struct DotButton: View {
     var body: some View {
         DotView(filled: filled, size: size, isFuture: isFuture, isToday: isToday,
                 isOffDay: isOffDay, fillColor: fillColor,
-                showsNoteIndicator: showsNoteIndicator, hasNote: hasNote)
+                showsNoteIndicator: showsNoteIndicator, hasNote: hasNote,
+                checkmarkColor: checkmarkColor)
             .padding(4)
             .contentShape(Rectangle())
             .onTapGesture {
@@ -92,12 +107,19 @@ struct DotButton: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: longPressCount)
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(filled ? "Marcado" : "Sin marcar")
+            .accessibilityLabel(accessibilityText)
             .accessibilityHint(isLocked ? "Día bloqueado" : (isOffDay ? "Día no programado" : ""))
             .accessibilityAction { if canToggle { action() } }
             .accessibilityAction(named: "Ver o editar nota") {
                 if canLongPress { onLongPress?() }
             }
+    }
+}
+
+extension DotButton {
+    private var accessibilityText: String {
+        guard let accessibilityName else { return filled ? "Marcado" : "Sin marcar" }
+        return "\(accessibilityName), \(filled ? "hecho hoy" : "pendiente hoy")"
     }
 }
 
