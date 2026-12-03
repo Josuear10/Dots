@@ -6,6 +6,7 @@ struct HomeView: View {
     @Query(sort: \Habit.order) private var habits: [Habit]
     @Environment(\.modelContext) private var context
     @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingAdd = false
     /// Hábito pendiente de confirmar para eliminar.
     @State private var deleteRequest = DeleteRequest()
@@ -41,6 +42,11 @@ struct HomeView: View {
                     .tint(palette.ink)
                 }
             }
+            // Los avisos llevan la racha del día: se actualizan cada vez que se abre la app.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                guard phase == .active else { return }
+                habits.forEach(ReminderScheduler.shared.refresh)
+            }
             .sheet(isPresented: $showingAdd) {
                 AddHabitView(nextOrder: habits.count)
             }
@@ -72,7 +78,7 @@ struct HomeView: View {
         List {
             TodayProgressCard(summary: DailySummary(habits.map(HabitSnapshot.init), on: .now))
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                 .listRowBackground(palette.background)
 
             ForEach(habits) { habit in
@@ -80,7 +86,7 @@ struct HomeView: View {
                     deleteRequest.request(habit)
                 }
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                 .listRowBackground(palette.background)
                 // Deslizar ligeramente a la izquierda muestra la basura en rojo.
                 // Sin "full swipe": siempre hay que tocar el icono y confirmar.
@@ -130,11 +136,11 @@ struct HabitCard: View {
     @State private var noteDay: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(habit.name)
-                        .font(.title3.weight(.semibold))
+                        .font(.headline)
                     HStack(spacing: 4) {
                         Image(systemName: "flame.fill")
                             .foregroundStyle(flameColor)
@@ -165,7 +171,7 @@ struct HabitCard: View {
                 Spacer()
                 // Dot grande para marcar el día de hoy
                 DotButton(filled: habit.isCompleted(on: .now),
-                          size: 44,
+                          size: 36,
                           isToday: true,
                           isOffDay: !habit.isScheduled(on: .now),
                           fillColor: fillColor,
@@ -173,6 +179,7 @@ struct HabitCard: View {
                           accessibilityName: habit.name,
                           onLongPress: { openNote(.now) }) {
                     let filled = habit.toggle(.now, in: context)
+                    ReminderScheduler.shared.refresh(habit)
                     handleToggle(.now, filled: filled)
                 }
             }
@@ -182,7 +189,7 @@ struct HabitCard: View {
             }
 
             // Siempre se ve la semana actual; al tocar la tarjeta se amplía al mes.
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 if expanded {
                     Text(Period.month.title(for: .now))
                         .font(.subheadline.weight(.semibold))
@@ -211,8 +218,8 @@ struct HabitCard: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(18)
-        .background(palette.surface, in: .rect(cornerRadius: 22))
+        .padding(14)
+        .background(palette.surface, in: .rect(cornerRadius: 18))
     }
 
     /// Abre la nota de un día ya marcado (al mantener presionado su dot).

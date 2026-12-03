@@ -6,7 +6,7 @@ struct TodayProgressCard: View {
     let summary: DailySummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(summary.title)
                     .font(.headline)
@@ -24,11 +24,11 @@ struct TodayProgressCard: View {
                             .frame(width: proxy.size.width * summary.fraction)
                     }
             }
-            .frame(height: 8)
+            .frame(height: 6)
             .animation(.snappy, value: summary.fraction)
         }
-        .padding(16)
-        .background(palette.surface, in: .rect(cornerRadius: 22))
+        .padding(14)
+        .background(palette.surface, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Progreso de hoy")
         .accessibilityValue("\(summary.title). \(summary.hint)")

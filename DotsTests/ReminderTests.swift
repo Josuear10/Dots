@@ -73,61 +73,126 @@ struct ReminderTests {
 
     // MARK: Plan de avisos
 
-    @Test func sinRecordatorioNoHayAvisos() {
-        let habit = makeHabit(reminder: nil)
-        #expect(ReminderScheduler.slots(for: habit).isEmpty)
+    private let calendar = Calendar.current
+
+    /// Miércoles 2 de diciembre de 2026, 10:00.
+    private var now: Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 10))!
     }
 
-    @Test func todosLosDiasUsaUnSoloAvisoDiario() {
-        let habit = makeHabit(reminder: (7, 30))
-        let slots = ReminderScheduler.slots(for: habit)
-        #expect(slots.count == 1)
-        #expect(slots[0].identifier == "\(habit.reminderID)-daily")
-        #expect(slots[0].components == DateComponents(hour: 7, minute: 30))
+    private func day(_ offset: Int) -> Date {
+        calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))!
+    }
+
+    private func complete(_ habit: Habit, offsets: [Int]) {
+        offsets.forEach { habit.toggle(day($0), in: context) }
+    }
+
+    @Test func sinRecordatorioNoHayAvisos() {
+        let habit = makeHabit(reminder: nil)
+        #expect(ReminderScheduler.slots(for: habit, now: now).isEmpty)
+    }
+
+    @Test func todosLosDiasProgramaLosProximosSieteDias() {
+        let habit = makeHabit(reminder: (20, 0))
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(slots.map(\.identifier) == (0..<7).map { "\(habit.reminderID)-d\($0)" })
+        #expect(slots.map(\.components.day) == (0..<7).map { calendar.component(.day, from: day($0)) })
+        #expect(slots.allSatisfy { $0.components.hour == 20 && $0.components.minute == 0 })
+    }
+
+    @Test func siYaPasoLaHoraHoyNoSeAvisa() {
+        let habit = makeHabit(reminder: (8, 0))
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(slots.count == 6)
+        #expect(slots.first?.components.day == calendar.component(.day, from: day(1)))
+    }
+
+    @Test func hoyCompletadoNoSeAvisaHoy() {
+        let habit = makeHabit(reminder: (20, 0))
+        complete(habit, offsets: [0])
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(!slots.map(\.identifier).contains("\(habit.reminderID)-d0"))
     }
 
     @Test func soloLosDiasProgramadosTienenAviso() {
         let habit = makeHabit(weekdays: [2, 4, 6], reminder: (20, 0))  // lun, mié, vie
-        let slots = ReminderScheduler.slots(for: habit)
-        #expect(slots.map(\.components.weekday) == [2, 4, 6])
-        #expect(slots.allSatisfy { $0.components.hour == 20 && $0.components.minute == 0 })
-        #expect(slots.map(\.identifier) == [2, 4, 6].map { "\(habit.reminderID)-\($0)" })
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        let weekdays = slots.map { calendar.component(.weekday, from: calendar.date(from: $0.components)!) }
+        #expect(slots.count == 3)
+        #expect(weekdays.allSatisfy { [2, 4, 6].contains($0) })
+    }
+
+    // MARK: Texto según la racha
+
+    @Test func sinRachaUsaElMensajeNormal() {
+        let habit = makeHabit(reminder: (20, 0))
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(slots.allSatisfy { $0.body == "Es momento de completar tu hábito." })
+    }
+
+    @Test func conRachaRecuerdaNoPerderla() {
+        let habit = makeHabit(reminder: (20, 0))
+        complete(habit, offsets: [-3, -2, -1])
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(slots[0].body == "No pierdas tu racha de 3 días.")
+        // Si hoy no marca, mañana ya no hay racha que cuidar.
+        #expect(slots[1].body == "Es momento de completar tu hábito.")
+    }
+
+    @Test func alCompletarHoyElAvisoDeMananaSumaElDia() {
+        let habit = makeHabit(reminder: (20, 0))
+        complete(habit, offsets: [-3, -2, -1, 0])
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(slots.first?.identifier == "\(habit.reminderID)-d1")
+        #expect(slots.first?.body == "No pierdas tu racha de 4 días.")
+    }
+
+    @Test func losDiasNoProgramadosNoRompenLaRacha() {
+        // Lun, mié, vie. Hoy es miércoles; el lunes se completó.
+        let habit = makeHabit(weekdays: [2, 4, 6], reminder: (20, 0))
+        complete(habit, offsets: [-2])
+        let slots = ReminderScheduler.slots(for: habit, now: now)
+        #expect(slots.first?.body == "No pierdas tu racha de 1 día.")
+    }
+
+    @Test func singularYPlural() {
+        #expect(ReminderScheduler.body(streak: 0) == "Es momento de completar tu hábito.")
+        #expect(ReminderScheduler.body(streak: 1) == "No pierdas tu racha de 1 día.")
+        #expect(ReminderScheduler.body(streak: 12) == "No pierdas tu racha de 12 días.")
     }
 
     // MARK: Programar y cancelar
 
-    @Test func programaLasNotificacionesRepetidas() async {
-        let habit = makeHabit(weekdays: [2, 6], reminder: (8, 15))
-        await scheduler.schedule(habit)
+    @Test func programaAvisosConElNombreYElTextoDeCadaDia() async {
+        let habit = makeHabit(reminder: (20, 0))
+        complete(habit, offsets: [-1])
+        await scheduler.schedule(habit, now: now)
 
-        #expect(center.added.count == 2)
-        for request in center.added {
-            #expect(request.content.title == "Gym")
-            let trigger = request.trigger as? UNCalendarNotificationTrigger
-            #expect(trigger?.repeats == true)
-            #expect(trigger?.dateComponents.hour == 8)
-            #expect(trigger?.dateComponents.minute == 15)
-        }
+        #expect(center.added.count == 7)
+        #expect(center.added.allSatisfy { $0.content.title == "Gym" })
+        #expect(center.added.allSatisfy { ($0.trigger as? UNCalendarNotificationTrigger)?.repeats == false })
+        #expect(center.added.first?.content.body == "No pierdas tu racha de 1 día.")
     }
 
     @Test func reprogramarReemplazaLosAvisosAnteriores() async {
-        let habit = makeHabit(reminder: (8, 0))
-        await scheduler.schedule(habit)
-        habit.scheduledWeekdays = [2]
-        await scheduler.schedule(habit)
+        let habit = makeHabit(reminder: (20, 0))
+        await scheduler.schedule(habit, now: now)
+        habit.scheduledWeekdays = [5]  // jueves = mañana
+        await scheduler.schedule(habit, now: now)
 
-        #expect(center.added.map(\.identifier) == ["\(habit.reminderID)-2"])
+        #expect(center.added.map(\.identifier) == ["\(habit.reminderID)-d1"])
     }
 
     @Test func sinRecordatorioNoProgramaNada() async {
         let habit = makeHabit(reminder: nil)
-        await scheduler.schedule(habit)
+        await scheduler.schedule(habit, now: now)
         #expect(center.added.isEmpty)
     }
 
     @Test func cancelarQuitaTodosLosIdentificadoresPosibles() {
         scheduler.cancel(reminderID: "abc")
-        let expected = ["abc-daily"] + (1...7).map { "abc-\($0)" }
+        let expected = ["abc-daily"] + (1...7).map { "abc-\($0)" } + (0..<7).map { "abc-d\($0)" }
         #expect(center.removedPending == expected)
         #expect(center.removedDelivered == expected)
     }
@@ -143,11 +208,12 @@ struct ReminderTests {
     @Test func eliminarElHabitoCancelaSusRecordatorios() async throws {
         let gym = makeHabit("Gym", reminder: (7, 0))
         let leer = makeHabit("Leer", reminder: (21, 0))
-        await scheduler.schedule(gym)
-        await scheduler.schedule(leer)
+        await scheduler.schedule(gym, now: now)
+        await scheduler.schedule(leer, now: now)
 
         HabitDeletion.delete(gym, from: [gym, leer], in: context, reminders: scheduler)
 
-        #expect(center.added.map(\.content.title) == ["Leer"])
+        #expect(!center.added.isEmpty)
+        #expect(Set(center.added.map(\.content.title)) == ["Leer"])
     }
 }

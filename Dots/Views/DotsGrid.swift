@@ -55,9 +55,9 @@ struct DotsGrid: View {
         // pasar de semana a mes, los días de la semana se deslizan a su lugar
         // en el mes y el resto aparece suavemente, en vez de cambiar de golpe.
         let cells: [GridCell] = (0..<leading).map { .blank($0) } + days.map { .day($0) }
-        let dotSize: CGFloat = period == .week ? 28 : 20
+        let dotSize: CGFloat = period == .week ? 24 : 18
 
-        return LazyVGrid(columns: columns, spacing: 8) {
+        return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(Array(calendar.orderedWeekdaySymbols.enumerated()), id: \.offset) { _, symbol in
                 Text(symbol)
                     .font(.caption2)
@@ -116,6 +116,7 @@ struct DotsGrid: View {
             onLockedTap: onLockedTap
         ) {
             let filled = habit.toggle(day, in: context)
+            ReminderScheduler.shared.refresh(habit)
             onToggle?(day, filled)
         }
     }
