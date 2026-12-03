@@ -246,7 +246,7 @@ struct HabitCard: View {
 
     /// La llama va en gris si hoy aún no está marcado (aunque la racha siga viva).
     private var flameColor: Color {
-        habit.isCompleted(on: .now) ? palette.streakColor(for: habit.currentStreak) : StreakColor.gray
+        habit.isCompleted(on: .now) ? palette.streakColor(for: habit.currentStreak) : palette.inactive
     }
 }
 

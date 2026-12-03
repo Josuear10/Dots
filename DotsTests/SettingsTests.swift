@@ -83,7 +83,7 @@ struct ThemeTests {
     @Test func losValoresGuardadosSonEstables() {
         // Si cambian, los usuarios perderían su elección guardada.
         #expect(Appearance.allCases.map(\.rawValue) == ["system", "light", "dark"])
-        #expect(Theme.allCases.map(\.rawValue) == ["classic", "pink", "ocean", "sage", "lavender"])
+        #expect(Theme.allCases.map(\.rawValue) == ["classic", "pink", "ocean", "sage", "lavender", "mono"])
         #expect(Theme(rawValue: "pink") == .pink)
     }
 
@@ -114,6 +114,24 @@ struct ThemeTests {
     @Test func losTemasSonDistintos() {
         let inks = Theme.allCases.map { $0.palette(for: .light).inkHex }
         #expect(Set(inks).count == inks.count)
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func monocromoSoloUsaGrises(scheme: ColorScheme) {
+        let palette = Theme.mono.palette(for: scheme)
+        let hexes = [palette.inkHex, palette.backgroundHex, palette.inactiveHex] + palette.streakHexes
+        for hex in hexes {
+            let (r, g, b) = ((hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF)
+            #expect(r == g && g == b, "\(String(hex, radix: 16)) no es gris")
+        }
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func monocromoLaRachaSeIntensificaYLaLlamaApagadaNoDestaca(scheme: ColorScheme) {
+        let palette = Theme.mono.palette(for: scheme)
+        let steps = palette.streakHexes.map { contrast($0, palette.backgroundHex) }
+        #expect(steps == steps.sorted())
+        #expect(contrast(palette.inactiveHex, palette.backgroundHex) < steps[0])
     }
 
     @Test func nivelesDeRacha() {

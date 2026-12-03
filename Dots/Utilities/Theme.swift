@@ -37,7 +37,7 @@ enum Appearance: String, CaseIterable, Identifiable {
 // MARK: - Temas de color
 
 enum Theme: String, CaseIterable, Identifiable {
-    case classic, pink, ocean, sage, lavender
+    case classic, pink, ocean, sage, lavender, mono
 
     static let `default`: Theme = .classic
 
@@ -50,6 +50,7 @@ enum Theme: String, CaseIterable, Identifiable {
         case .ocean: "Océano"
         case .sage: "Salvia"
         case .lavender: "Lavanda"
+        case .mono: "Monocromo"
         }
     }
 
@@ -76,6 +77,17 @@ enum Theme: String, CaseIterable, Identifiable {
             return Palette(inkHex: dark ? 0xB9A4FF : 0x6A4BC4,
                            backgroundHex: dark ? 0x110E1A : 0xF9F7FF,
                            streakHexes: [0xD4C6FF, 0xB49CFF, 0x9070F0, 0x6E4BD8, 0x4B2C9E])
+        case .mono:
+            // Solo blanco, negro y grises: la racha se intensifica hacia el
+            // negro (claro) o hacia el blanco (oscuro).
+            return Palette(inkHex: dark ? 0xFFFFFF : 0x000000,
+                           backgroundHex: dark ? 0x000000 : 0xFAFAFA,
+                           streakHexes: dark
+                               ? [0x8A8A8A, 0xA8A8A8, 0xC6C6C6, 0xE3E3E3, 0xFFFFFF]
+                               : [0x9E9E9E, 0x7A7A7A, 0x575757, 0x2E2E2E, 0x000000],
+                           // Más tenue que el primer nivel, para que la llama
+                           // sin marcar hoy no destaque más que una racha activa.
+                           inactiveHex: dark ? 0x3A3A3A : 0xD4D4D4)
         }
     }
 }
@@ -88,9 +100,12 @@ struct Palette: Equatable {
     let backgroundHex: UInt32
     /// Escala de la racha (5 niveles, de racha corta a muy larga).
     let streakHexes: [UInt32]
+    /// Llama sin racha o sin marcar hoy.
+    var inactiveHex: UInt32 = StreakColor.grayHex
 
     var ink: Color { Color(hex: inkHex) }
     var background: Color { Color(hex: backgroundHex) }
+    var inactive: Color { Color(hex: inactiveHex) }
     /// Texto o iconos encima de un fondo `ink` (chips seleccionados).
     var onInk: Color { background }
     /// Relleno suave para campos y filas.
@@ -98,7 +113,7 @@ struct Palette: Equatable {
 
     /// Color de la racha (la llama). Con racha 0, gris.
     func streakColor(for streak: Int) -> Color {
-        guard let level = StreakColor.level(for: streak) else { return StreakColor.gray }
+        guard let level = StreakColor.level(for: streak) else { return inactive }
         return Color(hex: streakHexes[level])
     }
 

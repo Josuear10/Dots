@@ -3,7 +3,8 @@ import SwiftUI
 /// Niveles de color según los días de racha. Los colores de cada nivel
 /// los define el tema (`Palette.streakHexes`).
 enum StreakColor {
-    static let gray = Color(hex: 0xC7C7CC)
+    static let grayHex: UInt32 = 0xC7C7CC
+    static let gray = Color(hex: grayHex)
 
     /// Nivel 0…4 de la escala para una racha de `streak` días; `nil` si es 0.
     static func level(for streak: Int) -> Int? {
